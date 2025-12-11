@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.ndimage import convolve1d
-from sadpy.lowlevel import decimate, raw_to_complex, forward_filters
+from sadpy.lowlevel import decimate, raw_to_complex, forward_filters, axis_multiply
 
 class dt_analysis:
     '''
@@ -50,7 +50,7 @@ class dt_analysis:
     def normalised_spectrum(self) -> np.ndarray:
         '''spectrum normalised to sum 1.'''
         assert np.min(self.spectrum) >= 0 
-        return self.spectrum / self.spectrum.sum()
+        return self.spectrum / self.spectrum.sum(axis=(0,1))
 
     @property
     def spectrum_center(self) -> dict:
@@ -61,13 +61,12 @@ class dt_analysis:
         sp = self.normalised_spectrum
         angles = np.deg2rad(np.arange(0,360,60))
         scales = np.arange(1,sp.shape[0]+1)[:,None]
-        pos_x = np.sum( sp*np.cos(angles) )
-        pos_y = np.sum( sp*np.sin(angles) )
-        pos_z = np.sum( sp*scales )
+        pos_x = np.sum( axis_multiply( sp, np.cos(angles), axis=1 ), axis=(0,1) ) 
+        pos_y = np.sum( axis_multiply( sp, np.sin(angles), axis=1 ), axis=(0,1) ) 
+        pos_z = np.sum( axis_multiply( sp, scales, axis=0 ), axis=(0,1) )
         rho = np.sqrt( pos_x**2 + pos_y**2 )    
         phi = ( np.arctan2( pos_y,pos_x )*180/np.pi )/2 + 15
-        if phi < 0 :
-            phi += 180
+        phi = np.where( phi < 0, phi+180, phi )
         return dict(scale=pos_z, anisotropy=rho, direction=phi)
                 
     def expand(self, field, size, axis, mode) -> np.ndarray:

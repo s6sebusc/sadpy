@@ -1,9 +1,16 @@
+import numpy as np
+
 def decimate(x, axis=0, start=0):
     '''select every second sample along some axis'''
     idx = np.arange(start, x.shape[axis], 2)
     idx = np.roll(idx, shift=start)
     return np.take(x, idx, axis=axis)
 
+def axis_multiply(field, vector, axis=0):
+    '''multiply a multidimensional array by a vector along some dimension'''
+    assert len(vector) == field.shape[axis], "dimension mismatch"
+    new_shape = [ d if i==axis else 1 for i,d in enumerate(field.shape) ]
+    return field*vector.reshape(new_shape)
     
 def raw_to_complex(x):
     '''
