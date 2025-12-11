@@ -16,7 +16,7 @@ class dt_analysis:
         # expand the input to the next bigger powers of 2 if necessary
         if self.nx < 2**self.Jx:
             field = self.expand(field, size=2**self.Jx, axis=0, mode=self.boundary_mode)
-        if self.ny < 2**self.Jx:
+        if self.ny < 2**self.Jy:
             field = self.expand(field, size=2**self.Jy, axis=1, mode=self.boundary_mode)  
         if n_levels is None:
             self.n_levels = Jmin
@@ -59,6 +59,7 @@ class dt_analysis:
         central scale, anisotropy and direction
         '''
         sp = self.normalised_spectrum
+        assert sp.shape[1] == 6
         angles = np.deg2rad(np.arange(0,360,60))
         scales = np.arange(1,sp.shape[0]+1)[:,None]
         pos_x = np.sum( axis_multiply( sp, np.cos(angles), axis=1 ), axis=(0,1) ) 
