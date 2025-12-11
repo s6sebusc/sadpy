@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sadpy"
+version = "0.0.1"
+description = "Wavelet based verification of weather forecasts"
+readme = "README.md"
+authors = [
+    { name = "Sebastian Buschow" }
+]
+license = { text = "MIT" }
+dependencies = [
+    "numpy",
+    "scipy"
+]
+requires-python = ">=3.9"

@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.ndimage import convolve1d
-from lowlevel import decimate, raw_to_complex, forward_filters
+from sadpy.lowlevel import decimate, raw_to_complex, forward_filters
 
 class dt_analysis:
     '''

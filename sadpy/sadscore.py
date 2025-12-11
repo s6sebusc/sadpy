@@ -1,5 +1,5 @@
 import numpy as np
-from wv_transform import dt_analysis
+from sadpy.wv_transform import dt_analysis
 
 
 def sad(forecast: dt_analysis, target: dt_analysis) -> dict:
