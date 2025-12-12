@@ -1,2 +1,2 @@
 from .sadscore import sad
-from .wv_transform import dt_analysis, dtcwt
+from .wv_transform import wv_analysis, dtcwt

@@ -1,8 +1,8 @@
 import numpy as np
-from sadpy.wv_transform import dt_analysis
+from sadpy.wv_transform import wv_analysis
 
 
-def sad(forecast: dt_analysis, target: dt_analysis) -> dict:
+def sad(forecast: wv_analysis, target: wv_analysis) -> dict:
     '''
     compare two transformed fields in terms of scale, anisotropy and direction
     example usage: 

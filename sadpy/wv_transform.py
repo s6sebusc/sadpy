@@ -2,82 +2,7 @@ import numpy as np
 from scipy.ndimage import convolve1d
 from sadpy.lowlevel import decimate, raw_to_complex, forward_filters, axis_multiply
 
-class dt_analysis:
-    '''
-    class to handle boundary conditions, transform, and summary of 
-    the dtcwt spectrum. 
-    '''
-    def __init__(self, field, n_levels=None, boundary_mode='constant', verbose=True):
-        self.boundary_mode = boundary_mode
-        self.verbose = verbose
-        self.nx, self.ny = field.shape[0], field.shape[1]
-        self.Jx, self.Jy = [ int(np.ceil(np.log2(x))) for x in (self.nx, self.ny) ]
-        Jmin = min(self.Jx, self.Jy)
-        # expand the input to the next bigger powers of 2 if necessary
-        if self.nx < 2**self.Jx:
-            field = self.expand(field, size=2**self.Jx, axis=0, mode=self.boundary_mode)
-        if self.ny < 2**self.Jy:
-            field = self.expand(field, size=2**self.Jy, axis=1, mode=self.boundary_mode)  
-        if n_levels is None:
-            self.n_levels = Jmin
-        else:
-            assert n_levels > 0
-            if n_levels > Jmin:
-                raise ValueError(f'largest possible scale is {Jmin}')
-            self.n_levels = n_levels    
-        self.field = field
-        self._complex_coefficients = None
-        self._spectrum = None
 
-    @property
-    def complex_coefficients(self) -> list[np.ndarray]:
-        ''' the direct output of the forward transform '''
-        if self._complex_coefficients is None:
-            if self.verbose:
-                print('computing the dtcwt')
-            self._complex_coefficients = dtcwt(self.field, n_levels=self.n_levels)
-        return self._complex_coefficients
-
-    @property
-    def spectrum(self) -> np.ndarray:
-        ''' mean squared complex coefficients, summed up over the field '''
-        if self._spectrum is None:
-            self._spectrum = np.array( [ np.sum(np.absolute(x)**2, axis=(1,2)) 
-                                         for x in self.complex_coefficients ] )
-        return self._spectrum
-
-    @property
-    def normalised_spectrum(self) -> np.ndarray:
-        '''spectrum normalised to sum 1.'''
-        assert np.min(self.spectrum) >= 0 
-        return self.spectrum / self.spectrum.sum(axis=(0,1))
-
-    @property
-    def spectrum_center(self) -> dict:
-        '''
-        summary of the spectrum in terms of the central coordinates:
-        central scale, anisotropy and direction
-        '''
-        sp = self.normalised_spectrum
-        assert sp.shape[1] == 6
-        angles = np.deg2rad(np.arange(0,360,60))
-        scales = np.arange(1,sp.shape[0]+1)[:,None]
-        pos_x = np.sum( axis_multiply( sp, np.cos(angles), axis=1 ), axis=(0,1) ) 
-        pos_y = np.sum( axis_multiply( sp, np.sin(angles), axis=1 ), axis=(0,1) ) 
-        pos_z = np.sum( axis_multiply( sp, scales, axis=0 ), axis=(0,1) )
-        rho = np.sqrt( pos_x**2 + pos_y**2 )    
-        phi = ( np.arctan2( pos_y,pos_x )*180/np.pi )/2 + 15
-        phi = np.where( phi < 0, phi+180, phi )
-        return dict(scale=pos_z, anisotropy=rho, direction=phi)
-                
-    def expand(self, field, size, axis, mode) -> np.ndarray:
-        shp = field.shape
-        p_start = int(np.floor( (size - shp[axis])/2 ))
-        p_end   = size - shp[axis] - p_start
-        pad_width = tuple( (  (p_start,p_end) if i==axis else (0,0) for i in range(len(shp)) ) )
-        return np.pad( field, pad_width, mode=mode )
-
-    
 def dtcwt(x, n_levels=6, boundary_method='wrap'):
     '''
     only the forward dtcwt with the special filters for the high/high daughters.
@@ -136,3 +61,92 @@ def dtcwt_level1(x, boundary_method='wrap'):
                     filtername = f'{row_operation}_{row_filters}_{col_operation}_{col_filters}'
                     raw_coefficients[filtername] = decimate( coefficients, start=j, axis=1 )
     return raw_coefficients
+
+
+class wv_analysis:
+    '''
+    class to handle boundary conditions, transform, and summary of 
+    the dtcwt spectrum. 
+    '''
+    def __init__(self, fields, n_levels=None, Nx=None, Ny=None, wv_transform=dtcwt, boundary_mode='constant', verbose=True, **wv_kwargs):
+        self.boundary_mode = boundary_mode
+        self.wv_kwargs = wv_kwargs
+        self.verbose = verbose
+        self.nx, self.ny = fields.shape[0], fields.shape[1]
+        self.Nx, self.Ny = Nx, Ny
+        if self.Nx is None:
+            self.Nx = self.nx
+        else:
+            fields = self.expand(fields, size=self.Nx, axis=0, mode=self.boundary_mode)
+        if self.Ny is None:
+            self.Ny = self.ny
+        else:
+            fields = self.expand(fields, size=self.Ny, axis=1, mode=self.boundary_mode)
+        Jmax = int( np.floor( np.log2( min(self.Nx, self.Ny) ) ) )
+        if n_levels is None:
+            self.n_levels = Jmax
+        else:
+            if n_levels > Jmax:
+                raise ValueError(f'largest possible scale is {Jmax}')
+            self.n_levels = n_levels
+        assert self.n_levels > 0
+        self.fields = fields
+        self._wv_coefficients = None
+        self._spectrum = None
+        self.wv_transform = wv_transform
+
+    @property
+    def wv_coefficients(self) -> list[np.ndarray]:
+        ''' the direct output of the forward transform '''
+        if self._wv_coefficients is None:
+            if self.verbose:
+                print('computing the wavelet transform')
+            self._wv_coefficients = self.wv_transform(self.fields, n_levels=self.n_levels, **self.wv_kwargs)
+        return self._wv_coefficients
+
+    @property
+    def spectrum(self) -> np.ndarray:
+        ''' mean squared wavelet coefficients, summed up over the fields '''
+        if self._spectrum is None:
+            self._spectrum = np.array( [ np.sum(np.absolute(x)**2, axis=(1,2)) 
+                                         for x in self.wv_coefficients ] )
+        return self._spectrum
+
+    @property
+    def normalised_spectrum(self) -> np.ndarray:
+        '''spectrum normalised to sum 1.'''
+        assert np.min(self.spectrum) >= 0 
+        return self.spectrum / self.spectrum.sum(axis=(0,1))
+
+    @property
+    def spectrum_center(self) -> dict:
+        '''
+        summary of the spectrum in terms of the central coordinates:
+        central scale, anisotropy and direction. Latter two are only computed
+        if there are six directions (from the dtcwt)
+        '''
+        sp = self.normalised_spectrum
+        scales = np.arange(1,sp.shape[0]+1)[:,None]
+        center = dict( 
+            scale = np.sum( axis_multiply( sp, scales, axis=0 ), axis=(0,1) )
+        )
+        if sp.shape[1] == 6:
+            angles = np.deg2rad(np.arange(0,360,60))
+            pos_x = np.sum( axis_multiply( sp, np.cos(angles), axis=1 ), axis=(0,1) ) 
+            pos_y = np.sum( axis_multiply( sp, np.sin(angles), axis=1 ), axis=(0,1) ) 
+            phi = ( np.arctan2( pos_y,pos_x )*180/np.pi )/2 + 15
+            phi = np.where( phi < 0, phi+180, phi )
+            center['anisotropy'] = np.sqrt( pos_x**2 + pos_y**2 )    
+            center['direction'] = phi
+        return center
+                
+    def expand(self, fields, size, axis, mode) -> np.ndarray:
+        shp = fields.shape
+        p_start = int(np.floor( (size - shp[axis])/2 ))
+        if p_start<0:
+            raise ValueError(f'Nx or Ny was smaller than the image dimension')
+        p_end   = size - shp[axis] - p_start
+        pad_width = tuple( (  (p_start,p_end) if i==axis else (0,0) for i in range(len(shp)) ) )
+        return np.pad( fields, pad_width, mode=mode )
+
+    
