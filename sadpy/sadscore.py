@@ -19,7 +19,7 @@ def sad(forecast: wv_analysis, target: wv_analysis) -> dict:
     return scores
 
 
-def diff_angles( phi1, phi2 ):
+def diff_angles( phi1: np.array, phi2:np.array ) -> np.array:
     ''' distance between two angles '''
     d = phi2 - phi1
     d = np.where( d > 90, d-180, d )

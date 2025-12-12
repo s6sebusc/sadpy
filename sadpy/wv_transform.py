@@ -1,12 +1,12 @@
 import numpy as np
+from typing import Callable, Optional
 from scipy.ndimage import convolve1d
 from sadpy.lowlevel import decimate, raw_to_complex, forward_filters, axis_multiply
 
 
-def dtcwt(x, n_levels=6, boundary_method='wrap'):
+def dtcwt(x: np.array, n_levels: int = 6, boundary_method: str = 'wrap'):
     '''
     only the forward dtcwt with the special filters for the high/high daughters.
-    could also take a dict of filters as input I guess, but I only ever used these here. 
     '''
     filter_family = forward_filters['higher_levels']
     raw_coefficients = [ dtcwt_level1(x, boundary_method) ]
@@ -36,7 +36,7 @@ def dtcwt(x, n_levels=6, boundary_method='wrap'):
     return complex_coefficients
 
 
-def dtcwt_level1(x, boundary_method='wrap'):
+def dtcwt_level1(x: np.array, boundary_method: str = 'wrap'):
     '''
     In the first level, the a and b filters are realsied by only two convolutions
     with a special set of filters followed by selection of the even or odd samples. 
@@ -65,10 +65,32 @@ def dtcwt_level1(x, boundary_method='wrap'):
 
 class wv_analysis:
     '''
-    class to handle boundary conditions, transform, and summary of 
-    the dtcwt spectrum. 
+    class to handle boundary conditions, transform, wavelet spectrum and the
+    spectrum's center of mass, as used by the sad scores. 
     '''
-    def __init__(self, fields, n_levels=None, Nx=None, Ny=None, wv_transform=dtcwt, boundary_mode='constant', verbose=True, **wv_kwargs):
+    def __init__(self, fields: np.array, n_levels: Optional[int] = None, Nx: Optional[int] = None, Ny: Optional[int] = None, boundary_mode: str = 'constant', wv_transform: Callable=dtcwt, verbose: bool = True, **wv_kwargs):
+        '''
+        Initialise the wavelet analysis of one or more fields.
+
+        Parameters
+        ----------
+        fields:
+            2 or more dimensional array, wavelets are applied along the first two axes
+        n_levels:
+            number of scales to include, can at most be floor(log2(max(Nx, Ny)))
+        Nx, Ny:
+            x and y sizes to which the fields are extended
+        boundary_mode:
+            method by which the fields are extended, passed as mode to np.pad
+        wv_transform:
+            function to perform the wavelet transform, must behave like dtcwt
+        verbose:
+            toggle messages from the wavelet processing (at the moment only one)
+        **wv_kwargs:
+            optional arguments passed to the wv_transform function
+        
+        '''
+        
         self.boundary_mode = boundary_mode
         self.wv_kwargs = wv_kwargs
         self.verbose = verbose
@@ -140,7 +162,10 @@ class wv_analysis:
             center['direction'] = phi
         return center
                 
-    def expand(self, fields, size, axis, mode) -> np.ndarray:
+    def expand(self, fields: np.ndarray, size: int, axis: int, mode: str) -> np.ndarray:
+        '''
+        Expand the fields to a desired size along some axis.
+        '''
         shp = fields.shape
         p_start = int(np.floor( (size - shp[axis])/2 ))
         if p_start<0:
