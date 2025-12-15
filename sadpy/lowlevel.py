@@ -2,8 +2,7 @@ import numpy as np
 
 def decimate(x, axis=0, start=0):
     '''select every second sample along some axis'''
-    idx = np.arange(start, x.shape[axis], 2)
-    idx = np.roll(idx, shift=start)
+    idx = np.arange(x.shape[axis])[start::2]
     return np.take(x, idx, axis=axis)
 
 def axis_multiply(field, vector, axis=0):
@@ -38,9 +37,9 @@ def raw_to_complex(x):
 # higher levels have two different filters, for level 1 this is achieved by different decimation
 forward_filters = {
     'first_level':{
-            'lowpass':[-0.0018, 0, 0.0223, -0.0469, -0.0482, 0.2969, 0.5555, 0.2969, -0.0482, -0.0469, 0.0223, 0, -0.0018,0],
-            'highpass':[-0.0001, 0, 0.0013, -0.0019, -0.0072, 0.0239, 0.0556, -0.0517, -0.2998, 0.5594, -0.2998, -0.0517, 0.0556, 0.0239, -0.0072, -0.001,0],
-            'highpass2':[-0.0004, -0.0006, -0.0001, 0.0042, 0.0082, -0.0074, -0.0615, -0.1482, -0.1171, 0.6529, -0.1171, -0.1482, -0.0615, -0.0074, 0.0082, 0.0042, -0.0001, -0.0006, -0.0004,0],
+            'lowpass':[-0.0018, 0, 0.0223, -0.0469, -0.0482, 0.2969, 0.5555, 0.2969, -0.0482, -0.0469, 0.0223, 0, -0.0018],
+            'highpass':[-0.0001, 0, 0.0013, -0.0019, -0.0072, 0.0239, 0.0556, -0.0517, -0.2998, 0.5594, -0.2998, -0.0517, 0.0556, 0.0239, -0.0072, -0.0019, 0.0013, 0, -0.0001],
+            'highpass2':[-0.0004, -0.0006, -0.0001, 0.0042, 0.0082, -0.0074, -0.0615, -0.1482, -0.1171, 0.6529, -0.1171, -0.1482, -0.0615, -0.0074, 0.0082, 0.0042, -0.0001, -0.0006, -0.0004],
     },
     'higher_levels':{
         'a':{

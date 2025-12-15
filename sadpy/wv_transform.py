@@ -57,9 +57,13 @@ def dtcwt_level1(x: np.array, boundary_method: str = 'wrap'):
                     o2 = col_operation
                 coefficients = decimate( row_coefficients[o1], start=i, axis=0 )
                 coefficients = convolve1d(coefficients,  filter_family[o2], axis=1, mode=boundary_method)
+                #if row_filters == 'b' and row_operation == 'highpass':
+                #    coefficients *= -1
                 for j, col_filters in enumerate(['a','b']):
                     filtername = f'{row_operation}_{row_filters}_{col_operation}_{col_filters}'
                     raw_coefficients[filtername] = decimate( coefficients, start=j, axis=1 )
+                 #   if row_filters == 'b' and row_operation == 'highpass':
+                 #       coefficients *= -1
     return raw_coefficients
 
 
