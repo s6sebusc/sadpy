@@ -2,7 +2,7 @@ import numpy as np
 
 def decimate(x, axis=0, start=0):
     '''select every second sample along some axis'''
-    idx = np.arange(x.shape[axis])[start::2]
+    idx = np.arange(start, x.shape[axis], 2)
     return np.take(x, idx, axis=axis)
 
 def axis_multiply(field, vector, axis=0):
