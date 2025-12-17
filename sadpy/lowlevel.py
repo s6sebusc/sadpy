@@ -16,20 +16,20 @@ def raw_to_complex(x):
     combine the raw coefficients from the different trees into the six complex daughters
     '''
     real_parts = [
-        x['lowpass_a_highpass_a'] - x['lowpass_b_highpass_b'],
-        x['highpass_a_highpass_a'] + x['highpass_b_highpass_b'],
-        x['highpass_a_lowpass_a'] - x['highpass_b_lowpass_b'],
-        x['highpass_a_lowpass_a'] + x['highpass_b_lowpass_b'],
-        x['highpass_a_highpass_a'] - x['highpass_b_highpass_b'],
-        x['lowpass_a_highpass_a'] + x['lowpass_b_highpass_b']
+        x['highpass_b_lowpass_b']  + x['highpass_a_lowpass_a'],
+        x['highpass_b_highpass_b'] - x['highpass_a_highpass_a'],
+        x['lowpass_b_highpass_b']  + x['lowpass_a_highpass_a'],
+        x['lowpass_b_highpass_b']  - x['lowpass_a_highpass_a'],
+        x['highpass_b_highpass_b'] + x['highpass_a_highpass_a'],
+        x['highpass_b_lowpass_b']  - x['highpass_a_lowpass_a']
     ]
     imag_parts = [
-        x['lowpass_b_highpass_a'] + x['lowpass_a_highpass_b'],
-        x['highpass_b_highpass_a'] - x['highpass_a_highpass_b'],
-        x['highpass_b_lowpass_a'] + x['highpass_a_lowpass_b'],
-        x['highpass_b_lowpass_a'] - x['highpass_a_lowpass_b'],
+        x['highpass_b_lowpass_a']  - x['highpass_a_lowpass_b'],
         x['highpass_b_highpass_a'] + x['highpass_a_highpass_b'],
-        x['lowpass_b_highpass_a'] - x['lowpass_a_highpass_b']
+        x['lowpass_b_highpass_a']  - x['lowpass_a_highpass_b'],
+        x['lowpass_b_highpass_a']  + x['lowpass_a_highpass_b'],
+        x['highpass_b_highpass_a'] - x['highpass_a_highpass_b'],
+        x['highpass_b_lowpass_a']  + x['highpass_a_lowpass_b']
     ]
     return (np.array(real_parts) + 1j*np.array(imag_parts))/np.sqrt(2)
 
@@ -42,11 +42,11 @@ forward_filters = {
             'highpass2':[-0.0004, -0.0006, -0.0001, 0.0042, 0.0082, -0.0074, -0.0615, -0.1482, -0.1171, 0.6529, -0.1171, -0.1482, -0.0615, -0.0074, 0.0082, 0.0042, -0.0001, -0.0006, -0.0004],
     },
     'higher_levels':{
-        'a':{
+        'b':{
             'lowpass':[0.0033, -0.0039, 0.0347, -0.0389, -0.1172, 0.2753, 0.7561, 0.5688, 0.0119, -0.1067, 0.0238, 0.017, -0.0054, -0.0046],
             'highpass':[-0.0046, 0.0054, 0.017, -0.0238, -0.1067, -0.0119, 0.5688, -0.7561, 0.2753, 0.1172, -0.0389, -0.0347, -0.0039, -0.0033],
             'highpass2':[-0, -0.0096, -0.0255, -0.0264, -0.0076, 0.2627, 0.4368, -0.8381, -0.0448, 0.1732, 0.0614, 0.021, -0.0004, -0.0028],
-        },'b':{
+        },'a':{
             'lowpass':[-0.0046, -0.0054, 0.017, 0.0238, -0.1067, 0.0119, 0.5688, 0.7561, 0.2753, -0.1172, -0.0389, 0.0347, -0.0039, 0.0033],
             'highpass':[-0.0033, -0.0039, -0.0347, -0.0389, 0.1172, 0.2753, -0.7561, 0.5688, -0.0119, -0.1067, -0.0238, 0.017, 0.0054, -0.0046],
             'highpass2':[-0.0028, -0.0004, 0.021, 0.0614, 0.1732, -0.0448, -0.8381, 0.4368, 0.2627, -0.0076, -0.0264, -0.0255, -0.0096, -0],

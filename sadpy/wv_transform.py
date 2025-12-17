@@ -4,11 +4,10 @@ from scipy.ndimage import convolve1d
 from sadpy.lowlevel import decimate, raw_to_complex, forward_filters, axis_multiply
 
 
-def dtcwt(x: np.array, n_levels: int = 6, boundary_method: str = 'wrap'):
+def dtcwt(x: np.array, n_levels: int = 6, boundary_method: str = 'wrap', filters=forward_filters['higher_levels'], return_raw=False):
     '''
     only the forward dtcwt with the special filters for the high/high daughters.
     '''
-    filter_family = forward_filters['higher_levels']
     raw_coefficients = [ dtcwt_level1(x, boundary_method) ]
     # loop over all combinations of high and low pass a and b for rows and columns
     for j in range(1,n_levels):
@@ -20,20 +19,23 @@ def dtcwt(x: np.array, n_levels: int = 6, boundary_method: str = 'wrap'):
                     for col_operation in ('lowpass', 'highpass'):
                         if row_operation == 'highpass' and col_operation == 'highpass':
                             # special filters for the double highpass case
-                            filter1 = filter_family[row_filters]['highpass2']
-                            filter2 = filter_family[col_filters]['highpass2']
+                            filter1 = filters[row_filters]['highpass2']
+                            filter2 = filters[col_filters]['highpass2']
                         else:
-                            filter1 = filter_family[row_filters][row_operation]
-                            filter2 = filter_family[col_filters][col_operation]
+                            filter1 = filters[row_filters][row_operation]
+                            filter2 = filters[col_filters][col_operation]
                         coefficients = convolve1d(lowpass, filter1, axis=0, mode=boundary_method)
                         coefficients = decimate(coefficients, axis=0)
                         coefficients = convolve1d(coefficients, filter2, axis=1, mode=boundary_method)
                         coefficients = decimate(coefficients, axis=1)
                         filtername = f'{row_operation}_{row_filters}_{col_operation}_{col_filters}'
                         raw_coefficients[j][filtername] = coefficients
-    
-    complex_coefficients = [ raw_to_complex(x) for x in raw_coefficients ]
-    return complex_coefficients
+    if not return_raw:
+        res = [ raw_to_complex(x) for x in raw_coefficients ]
+        res[0] = res[0][ [5,1,3,2,4,0] ] ## no idea what this is about
+    else:
+        res = raw_coefficients
+    return res
 
 
 def dtcwt_level1(x: np.array, boundary_method: str = 'wrap'):
