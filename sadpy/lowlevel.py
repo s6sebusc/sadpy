@@ -16,20 +16,20 @@ def raw_to_complex(x):
     combine the raw coefficients from the different trees into the six complex daughters
     '''
     real_parts = [
-        x['highpass_b_lowpass_b']  + x['highpass_a_lowpass_a'],
-        x['highpass_b_highpass_b'] - x['highpass_a_highpass_a'],
-        x['lowpass_b_highpass_b']  + x['lowpass_a_highpass_a'],
         x['lowpass_b_highpass_b']  - x['lowpass_a_highpass_a'],
         x['highpass_b_highpass_b'] + x['highpass_a_highpass_a'],
-        x['highpass_b_lowpass_b']  - x['highpass_a_lowpass_a']
+        x['highpass_b_lowpass_b']  - x['highpass_a_lowpass_a'],
+        x['highpass_b_lowpass_b']  + x['highpass_a_lowpass_a'],
+        x['highpass_b_highpass_b'] - x['highpass_a_highpass_a'],
+        x['lowpass_b_highpass_b']  + x['lowpass_a_highpass_a']
     ]
     imag_parts = [
-        x['highpass_b_lowpass_a']  - x['highpass_a_lowpass_b'],
-        x['highpass_b_highpass_a'] + x['highpass_a_highpass_b'],
-        x['lowpass_b_highpass_a']  - x['lowpass_a_highpass_b'],
         x['lowpass_b_highpass_a']  + x['lowpass_a_highpass_b'],
         x['highpass_b_highpass_a'] - x['highpass_a_highpass_b'],
-        x['highpass_b_lowpass_a']  + x['highpass_a_lowpass_b']
+        x['highpass_b_lowpass_a']  + x['highpass_a_lowpass_b'],
+        x['highpass_b_lowpass_a']  - x['highpass_a_lowpass_b'],
+        x['highpass_b_highpass_a'] + x['highpass_a_highpass_b'],
+        x['lowpass_b_highpass_a']  - x['lowpass_a_highpass_b']    
     ]
     return (np.array(real_parts) + 1j*np.array(imag_parts))/np.sqrt(2)
 

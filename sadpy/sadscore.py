@@ -18,6 +18,15 @@ def sad(forecast: wv_analysis, target: wv_analysis) -> dict:
     )
     return scores
 
+def spectrum_emd(forecast: wv_analysis, target: wv_analysis) -> np.array:
+    '''
+    Compare distribution of energy across scales terms of the earth mover's distance (emd). Does not differentiate between directions at the moment. 
+    '''
+    sf = forecast.normalised_spectrum.sum(axis=1)
+    st = target.normalised_spectrum.sum(axis=1)
+    # 1D emd looks just like CRPS, see Villani book
+    emd = np.abs( np.cumsum(sf, axis=0) - np.cumsum(st, axis=0) ).mean(axis=0)
+    return emd
 
 def diff_angles( phi1: np.array, phi2:np.array ) -> np.array:
     ''' distance between two angles '''

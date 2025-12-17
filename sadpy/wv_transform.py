@@ -32,7 +32,9 @@ def dtcwt(x: np.array, n_levels: int = 6, boundary_method: str = 'wrap', filters
                         raw_coefficients[j][filtername] = coefficients
     if not return_raw:
         res = [ raw_to_complex(x) for x in raw_coefficients ]
-        res[0] = res[0][ [5,1,3,2,4,0] ] ## no idea what this is about
+        # absolute values are in agreement with dtcwt, except for the order on level1
+        # TODO: figure out what the heck is up with these lev 0filters
+        res[0] = res[0][ [5,1,3,2,4,0] ] 
     else:
         res = raw_coefficients
     return res
@@ -59,13 +61,9 @@ def dtcwt_level1(x: np.array, boundary_method: str = 'wrap'):
                     o2 = col_operation
                 coefficients = decimate( row_coefficients[o1], start=i, axis=0 )
                 coefficients = convolve1d(coefficients,  filter_family[o2], axis=1, mode=boundary_method)
-                #if row_filters == 'b' and row_operation == 'highpass':
-                #    coefficients *= -1
                 for j, col_filters in enumerate(['a','b']):
                     filtername = f'{row_operation}_{row_filters}_{col_operation}_{col_filters}'
                     raw_coefficients[filtername] = decimate( coefficients, start=j, axis=1 )
-                 #   if row_filters == 'b' and row_operation == 'highpass':
-                 #       coefficients *= -1
     return raw_coefficients
 
 
