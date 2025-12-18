@@ -34,3 +34,26 @@ def diff_angles( phi1: np.array, phi2:np.array ) -> np.array:
     d = np.where( d > 90, d-180, d )
     d = np.where( d < -90, d+180, d )
     return d
+
+def scalewise_error(forecast: wv_analysis, target: wv_analysis, p=2) -> np.array:
+    '''
+    |forecast - target|**p, separated by scale, summed up over space and direction. 
+    Can be used to compute ISS. 
+    '''
+    c_f, c_t = forecast.wv_coefficients, target.wv_coefficients
+    error = [ (np.absolute(x-y)**p).sum(axis=(0,1,2)) for x,y in zip(c_f, c_t) ]
+    return np.array(error)
+
+def sad_phase(forecast: wv_analysis, target: wv_analysis) -> np.array:
+    '''
+    scale-wise phase displacement
+    '''
+    phase_diffs = []
+    for c_f, c_t in zip( forecast.wv_coefficients, target.wv_coefficients ):
+        delta_phi = np.abs( np.angle(c_t) - np.angle(c_f) )/np.pi
+        delta_phi = np.minimum( delta_phi, 2-delta_phi )
+        weights   = np.absolute(c_t)**2 + np.absolute(c_f)**2
+        phase_diffs.append( np.average(delta_phi, axis=(0,1,2), weights=weights) )
+    return phase_diffs
+
+
