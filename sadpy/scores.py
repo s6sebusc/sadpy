@@ -44,9 +44,9 @@ def scalewise_error(forecast: wv_analysis, target: wv_analysis, p=2) -> np.array
     error = [ (np.absolute(x-y)**p).sum(axis=(-3,-2,-1)) for x,y in zip(c_f, c_t) ]
     return np.array(error)
 
-def sad_phase(forecast: wv_analysis, target: wv_analysis) -> np.array:
+def sad_phase(forecast: wv_analysis, target: wv_analysis, return_maxdist=True) -> np.array:
     '''
-    scale-wise phase displacement
+    scale-wise phase displacement. By default, only the non-logarithmic maximum displacement is returned, can also return the phases for each scale. 
     '''
     phase_diffs = []
     for c_f, c_t in zip( forecast.wv_coefficients, target.wv_coefficients ):
@@ -54,5 +54,10 @@ def sad_phase(forecast: wv_analysis, target: wv_analysis) -> np.array:
         delta_phi = np.minimum( delta_phi, 2-delta_phi )
         weights   = np.absolute(c_t)**2 + np.absolute(c_f)**2
         phase_diffs.append( np.average(delta_phi, axis=(-3,-2,-1), weights=weights) )
-    return np.array(phase_diffs)
+    res = np.stack(phase_diffs, axis=-1)
+    res = np.where(res<.5, res, .5)
+    if return_maxdist:
+        lengthscales = 2**np.arange(1,res.shape[-1]+1)
+        res = np.max(res*lengthscales, axis=-1)
+    return res
 
