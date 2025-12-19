@@ -1,5 +1,7 @@
+import warnings
 import numpy as np
 from typing import Callable, Optional
+from copy import deepcopy
 from scipy.ndimage import convolve1d
 from sadpy.lowlevel import decimate, raw_to_complex, forward_filters, axis_multiply
 
@@ -24,17 +26,17 @@ def dtcwt(x: np.array, n_levels: int = 6, boundary_method: str = 'wrap', filters
                         else:
                             filter1 = filters[row_filters][row_operation]
                             filter2 = filters[col_filters][col_operation]
-                        coefficients = convolve1d(lowpass, filter1, axis=0, mode=boundary_method)
-                        coefficients = decimate(coefficients, axis=0)
-                        coefficients = convolve1d(coefficients, filter2, axis=1, mode=boundary_method)
-                        coefficients = decimate(coefficients, axis=1)
+                        coefficients = convolve1d(lowpass, filter1, axis=-2, mode=boundary_method)
+                        coefficients = decimate(coefficients, axis=-2)
+                        coefficients = convolve1d(coefficients, filter2, axis=-1, mode=boundary_method)
+                        coefficients = decimate(coefficients, axis=-1)
                         filtername = f'{row_operation}_{row_filters}_{col_operation}_{col_filters}'
                         raw_coefficients[j][filtername] = coefficients
     if not return_raw:
         res = [ raw_to_complex(x) for x in raw_coefficients ]
         # absolute values are in agreement with dtcwt, except for the order on level1
         # TODO: figure out what the heck is up with these lev 0filters
-        res[0] = res[0][ [5,1,3,2,4,0] ] 
+        res[0] = res[0][ ..., [5,1,3,2,4,0] ] 
     else:
         res = raw_coefficients
     return res
@@ -47,7 +49,7 @@ def dtcwt_level1(x: np.array, boundary_method: str = 'wrap'):
     '''
     filter_family = forward_filters['first_level']
     raw_coefficients = {}
-    row_coefficients = {operation: convolve1d(x, filter_coefs, axis=0, mode=boundary_method)
+    row_coefficients = {operation: convolve1d(x, filter_coefs, axis=-2, mode=boundary_method)
                        for operation, filter_coefs in filter_family.items()}
     
     for i, row_filters in enumerate(['a','b']):
@@ -59,11 +61,11 @@ def dtcwt_level1(x: np.array, boundary_method: str = 'wrap'):
                 else:
                     o1 = row_operation
                     o2 = col_operation
-                coefficients = decimate( row_coefficients[o1], start=i, axis=0 )
-                coefficients = convolve1d(coefficients,  filter_family[o2], axis=1, mode=boundary_method)
+                coefficients = decimate( row_coefficients[o1], start=i, axis=-2 )
+                coefficients = convolve1d(coefficients,  filter_family[o2], axis=-1, mode=boundary_method)
                 for j, col_filters in enumerate(['a','b']):
                     filtername = f'{row_operation}_{row_filters}_{col_operation}_{col_filters}'
-                    raw_coefficients[filtername] = decimate( coefficients, start=j, axis=1 )
+                    raw_coefficients[filtername] = decimate( coefficients, start=j, axis=-1 )
     return raw_coefficients
 
 
@@ -94,20 +96,33 @@ class wv_analysis:
             optional arguments passed to the wv_transform function
         
         '''
-        
+        self.wv_transform = wv_transform
         self.boundary_mode = boundary_mode
         self.wv_kwargs = wv_kwargs
         self.verbose = verbose
-        self.nx, self.ny = fields.shape[0], fields.shape[1]
+        self._wv_coefficients = None
+        self._spectrum = None
+        
         self.Nx, self.Ny = Nx, Ny
         if self.Nx is None:
-            self.Nx = self.nx
+            self.Nx = fields.shape[-2]
         else:
-            fields = self.expand(fields, size=self.Nx, axis=0, mode=self.boundary_mode)
+            fields = self.expand(fields, size=self.Nx, axis=-2, mode=self.boundary_mode)
         if self.Ny is None:
-            self.Ny = self.ny
+            self.Ny = fields.shape[-1]
         else:
-            fields = self.expand(fields, size=self.Ny, axis=1, mode=self.boundary_mode)
+            fields = self.expand(fields, size=self.Ny, axis=-1, mode=self.boundary_mode)
+        if self.Nx % 2:
+            warnings.warn( 'Nx was odd, removing the first index' )
+            fields = fields[...,1:,:]
+            self.Nx -= 1
+        if self.Ny % 2:
+            warnings.warn( 'Ny was odd, removing the first index' )
+            fields = fields[...,:,1:]
+            self.Ny -= 1
+        assert (fields.shape[-2] == self.Nx) & (fields.shape[-1] == self.Ny)
+        self.fields = fields
+        
         Jmax = int( np.floor( np.log2( min(self.Nx, self.Ny) ) ) )
         if n_levels is None:
             self.n_levels = Jmax
@@ -116,10 +131,6 @@ class wv_analysis:
                 raise ValueError(f'largest possible scale is {Jmax}')
             self.n_levels = n_levels
         assert self.n_levels > 0
-        self.fields = fields
-        self._wv_coefficients = None
-        self._spectrum = None
-        self.wv_transform = wv_transform
 
     @property
     def wv_coefficients(self) -> list[np.ndarray]:
@@ -130,19 +141,27 @@ class wv_analysis:
             self._wv_coefficients = self.wv_transform(self.fields, n_levels=self.n_levels, **self.wv_kwargs)
         return self._wv_coefficients
 
+    @wv_coefficients.setter
+    def wv_coefficients(self, coefficients):
+        self._wv_coefficients = coefficients
+
     @property
     def spectrum(self) -> np.ndarray:
         ''' mean squared wavelet coefficients, summed up over the fields '''
         if self._spectrum is None:
-            self._spectrum = np.array( [ np.sum(np.absolute(x)**2, axis=(1,2)) 
-                                         for x in self.wv_coefficients ] )
+            self._spectrum = np.stack( [ np.sum(np.absolute(x)**2, axis=(-3,-2)) 
+                                         for x in self.wv_coefficients ], axis=-1 )
         return self._spectrum
 
+    @spectrum.setter
+    def spectrum(self, spectrum):
+        self._spectrum = spectrum
+    
     @property
     def normalised_spectrum(self) -> np.ndarray:
         '''spectrum normalised to sum 1.'''
         assert np.min(self.spectrum) >= 0 
-        return self.spectrum / self.spectrum.sum(axis=(0,1))
+        return self.spectrum / self.spectrum.sum(axis=(-2,-1), keepdims=True)
 
     @property
     def spectrum_center(self) -> dict:
@@ -152,20 +171,26 @@ class wv_analysis:
         if there are six directions (from the dtcwt)
         '''
         sp = self.normalised_spectrum
-        scales = np.arange(1,sp.shape[0]+1)[:,None]
+        scales = np.arange(1,sp.shape[-1]+1)
         center = dict( 
-            scale = np.sum( axis_multiply( sp, scales, axis=0 ), axis=(0,1) )
+            scale = np.sum( axis_multiply( sp, scales, axis=-1 ), axis=(-2,-1) )
         )
-        if sp.shape[1] == 6:
+        if sp.shape[-2] == 6:
             angles = np.deg2rad(np.arange(0,360,60))
-            pos_x = np.sum( axis_multiply( sp, np.cos(angles), axis=1 ), axis=(0,1) ) 
-            pos_y = np.sum( axis_multiply( sp, np.sin(angles), axis=1 ), axis=(0,1) ) 
-            phi = ( np.arctan2( pos_y,pos_x )*180/np.pi )/2 + 15
+            pos_x = np.sum( axis_multiply( sp, np.cos(angles), axis=-2 ), axis=(-2,-1) ) 
+            pos_y = np.sum( axis_multiply( sp, np.sin(angles), axis=-2 ), axis=(-2,-1) ) 
+            phi = ( np.rad2deg(np.arctan2( pos_y,pos_x )) )/2 + 15
             phi = np.where( phi < 0, phi+180, phi )
             center['anisotropy'] = np.sqrt( pos_x**2 + pos_y**2 )    
             center['direction'] = phi
         return center
-                
+
+    def mean(self, axis=0, keepdims=False) -> wv_analysis:
+        ''' Average the spectrum over some of its dimensions '''
+        averaged_analysis = deepcopy(self)
+        averaged_analysis.spectrum = self.spectrum.mean(axis=axis, keepdims=keepdims)
+        return averaged_analysis
+    
     def expand(self, fields: np.ndarray, size: int, axis: int, mode: str) -> np.ndarray:
         '''
         Expand the fields to a desired size along some axis.
@@ -175,7 +200,8 @@ class wv_analysis:
         if p_start<0:
             raise ValueError(f'Nx or Ny was smaller than the image dimension')
         p_end   = size - shp[axis] - p_start
-        pad_width = tuple( (  (p_start,p_end) if i==axis else (0,0) for i in range(len(shp)) ) )
-        return np.pad( fields, pad_width, mode=mode )
+        pad_width = [(0,0)]*fields.ndim
+        pad_width[axis] = (p_start,p_end)
+        return np.pad( fields, tuple(pad_width), mode=mode )
 
     

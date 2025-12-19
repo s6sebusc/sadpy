@@ -8,30 +8,31 @@ def decimate(x, axis=0, start=0):
 def axis_multiply(field, vector, axis=0):
     '''multiply a multidimensional array by a vector along some dimension'''
     assert len(vector) == field.shape[axis], "dimension mismatch"
-    new_shape = [ d if i==axis else 1 for i,d in enumerate(field.shape) ]
+    new_shape = np.ones(field.ndim, dtype=int)
+    new_shape[axis] = len(vector)
     return field*vector.reshape(new_shape)
     
 def raw_to_complex(x):
     '''
     combine the raw coefficients from the different trees into the six complex daughters
     '''
-    real_parts = [
+    real_parts = np.stack([
         x['lowpass_b_highpass_b']  - x['lowpass_a_highpass_a'],
         x['highpass_b_highpass_b'] + x['highpass_a_highpass_a'],
         x['highpass_b_lowpass_b']  - x['highpass_a_lowpass_a'],
         x['highpass_b_lowpass_b']  + x['highpass_a_lowpass_a'],
         x['highpass_b_highpass_b'] - x['highpass_a_highpass_a'],
         x['lowpass_b_highpass_b']  + x['lowpass_a_highpass_a']
-    ]
-    imag_parts = [
+    ], axis=-1)
+    imag_parts = np.stack([
         x['lowpass_b_highpass_a']  + x['lowpass_a_highpass_b'],
         x['highpass_b_highpass_a'] - x['highpass_a_highpass_b'],
         x['highpass_b_lowpass_a']  + x['highpass_a_lowpass_b'],
         x['highpass_b_lowpass_a']  - x['highpass_a_lowpass_b'],
         x['highpass_b_highpass_a'] + x['highpass_a_highpass_b'],
         x['lowpass_b_highpass_a']  - x['lowpass_a_highpass_b']    
-    ]
-    return (np.array(real_parts) + 1j*np.array(imag_parts))/np.sqrt(2)
+    ], axis=-1)
+    return (real_parts + 1j*imag_parts)/np.sqrt(2)
 
 
 # higher levels have two different filters, for level 1 this is achieved by different decimation

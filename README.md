@@ -34,8 +34,8 @@ To replace sadpy.dtcwt by a discrete haar wavelet transform from pywavelets, you
 from pywt import wavedec2
 
 def dwt(x, n_levels, wavelet='haar'):
-    res = wavedec2(x, wavelet, level=n_levels, axes=(0,1))
-    res = [ np.array( res[n_levels-i] ) for i in range(n_levels) ]
+    res = wavedec2(x, wavelet, level=n_levels, axes=(-2,-1))
+    res = [ np.stack( res[n_levels-i], axis=-1 ) for i in range(n_levels) ]
     return res
 
 obs_analysis = wv_analysis(observation, wv_transform=dwt)

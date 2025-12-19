@@ -22,10 +22,10 @@ def spectrum_emd(forecast: wv_analysis, target: wv_analysis) -> np.array:
     '''
     Compare distribution of energy across scales terms of the earth mover's distance (emd). Does not differentiate between directions at the moment. 
     '''
-    sf = forecast.normalised_spectrum.sum(axis=1)
-    st = target.normalised_spectrum.sum(axis=1)
+    sf = forecast.normalised_spectrum.sum(axis=-2)
+    st = target.normalised_spectrum.sum(axis=-2)
     # 1D emd looks just like CRPS, see Villani book
-    emd = np.abs( np.cumsum(sf, axis=0) - np.cumsum(st, axis=0) ).mean(axis=0)
+    emd = np.abs( np.cumsum(sf, axis=-1) - np.cumsum(st, axis=-1) ).mean(axis=-1)
     return emd
 
 def diff_angles( phi1: np.array, phi2:np.array ) -> np.array:
@@ -41,7 +41,7 @@ def scalewise_error(forecast: wv_analysis, target: wv_analysis, p=2) -> np.array
     Can be used to compute ISS. 
     '''
     c_f, c_t = forecast.wv_coefficients, target.wv_coefficients
-    error = [ (np.absolute(x-y)**p).sum(axis=(0,1,2)) for x,y in zip(c_f, c_t) ]
+    error = [ (np.absolute(x-y)**p).sum(axis=(-3,-2,-1)) for x,y in zip(c_f, c_t) ]
     return np.array(error)
 
 def sad_phase(forecast: wv_analysis, target: wv_analysis) -> np.array:
@@ -50,17 +50,9 @@ def sad_phase(forecast: wv_analysis, target: wv_analysis) -> np.array:
     '''
     phase_diffs = []
     for c_f, c_t in zip( forecast.wv_coefficients, target.wv_coefficients ):
-        # transpose so extra dimensions in either field land at the start and can broadcast
-        delta_phi = np.abs( np.angle(c_t).T - np.angle(c_f).T ).T/np.pi
+        delta_phi = np.abs( np.angle(c_t) - np.angle(c_f) )/np.pi
         delta_phi = np.minimum( delta_phi, 2-delta_phi )
-        weights   = (np.absolute(c_t.T)**2 + np.absolute(c_f.T)**2).T
-        phase_diffs.append( np.average(delta_phi, axis=(0,1,2), weights=weights) )
+        weights   = np.absolute(c_t)**2 + np.absolute(c_f)**2
+        phase_diffs.append( np.average(delta_phi, axis=(-3,-2,-1), weights=weights) )
     return np.array(phase_diffs)
 
-
-def subtract_coefs(x,y):
-    ''' helper function to subtract fields which may have extra dimensions at the end '''
-    return (x.T - y.T).T
-
-def add_coefs(x,y):
-    return (x.T + y.T).T
