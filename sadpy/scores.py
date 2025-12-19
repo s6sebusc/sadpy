@@ -50,10 +50,17 @@ def sad_phase(forecast: wv_analysis, target: wv_analysis) -> np.array:
     '''
     phase_diffs = []
     for c_f, c_t in zip( forecast.wv_coefficients, target.wv_coefficients ):
-        delta_phi = np.abs( np.angle(c_t) - np.angle(c_f) )/np.pi
+        # transpose so extra dimensions in either field land at the start and can broadcast
+        delta_phi = np.abs( np.angle(c_t).T - np.angle(c_f).T ).T/np.pi
         delta_phi = np.minimum( delta_phi, 2-delta_phi )
-        weights   = np.absolute(c_t)**2 + np.absolute(c_f)**2
+        weights   = (np.absolute(c_t.T)**2 + np.absolute(c_f.T)**2).T
         phase_diffs.append( np.average(delta_phi, axis=(0,1,2), weights=weights) )
-    return phase_diffs
+    return np.array(phase_diffs)
 
 
+def subtract_coefs(x,y):
+    ''' helper function to subtract fields which may have extra dimensions at the end '''
+    return (x.T - y.T).T
+
+def add_coefs(x,y):
+    return (x.T + y.T).T
