@@ -200,8 +200,11 @@ class wv_analysis:
     @property
     def normalised_spectrum(self) -> np.ndarray:
         """spectrum normalised to sum 1."""
-        assert np.min(self.spectrum) >= 0
-        return self.spectrum / self.spectrum.sum(axis=(-2, -1), keepdims=True)
+        spec = self.spectrum
+        assert np.all(spec[np.isfinite(spec)] >= 0)
+        norm = spec.sum(axis=(-2, -1), keepdims=True)
+        norm = np.where(norm == 0, 1, norm)
+        return spec / norm
 
     @property
     def spectrum_center(self) -> dict:
