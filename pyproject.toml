@@ -16,3 +16,29 @@ dependencies = [
     "scipy"
 ]
 requires-python = ">=3.9"
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+# Enable Ruff's formatter (Black replacement)
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+# Core rule families:
+# E/F = pycodestyle + pyflakes
+# I = import sorting
+# B = bugbear
+# UP = pyupgrade
+# SIM = simplify code
+# FURB = refactor suggestions
+select = ["E", "F", "I", "B", "UP", "SIM", "FURB"]
+
+# Ignore line-length warnings (formatter handles it)
+ignore = ["E501"]
+
+# Allow unused imports in __init__.py (common for re-exports)
+per-file-ignores = { "__init__.py" = ["F401"] }
