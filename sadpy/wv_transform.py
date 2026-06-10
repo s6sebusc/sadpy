@@ -6,7 +6,7 @@ from typing import Self
 import numpy as np
 from scipy.ndimage import convolve1d
 
-from sadpy.lowlevel import axis_multiply, decimate, forward_filters, raw_to_complex
+from sadpy.lowlevel import axis_multiply, decimate, forward_filters, raw_to_complex, insert_holes
 
 
 def dtcwt(
@@ -15,11 +15,13 @@ def dtcwt(
     boundary_method: str = "wrap",
     filters=forward_filters["higher_levels"],
     return_raw=False,
+    decimated: bool = True
 ):
     """
     only the forward dtcwt with the special filters for the high/high daughters.
     """
-    raw_coefficients = [dtcwt_level1(x, boundary_method)]
+    raw_coefficients = [dtcwt_level1(x, boundary_method, decimated)]
+    filters = deepcopy(filters)
     # loop over all combinations of high and low pass a and b for rows and columns
     for j in range(1, n_levels):
         raw_coefficients.append({})
@@ -37,14 +39,19 @@ def dtcwt(
                         else:
                             filter1 = filters[row_filters][row_operation]
                             filter2 = filters[col_filters][col_operation]
+                        if not decimated:
+                            filter1[:] = insert_holes(filter1[:])
+                            filter2[:] = insert_holes(filter2[:])
                         coefficients = convolve1d(
                             lowpass, filter1, axis=-2, mode=boundary_method
                         )
-                        coefficients = decimate(coefficients, axis=-2)
+                        if decimated:
+                            coefficients = decimate(coefficients, axis=-2)
                         coefficients = convolve1d(
                             coefficients, filter2, axis=-1, mode=boundary_method
                         )
-                        coefficients = decimate(coefficients, axis=-1)
+                        if decimated:
+                            coefficients = decimate(coefficients, axis=-1)
                         filtername = f"{row_operation}_{row_filters}_{col_operation}_{col_filters}"
                         raw_coefficients[j][filtername] = coefficients
     if not return_raw:
@@ -56,7 +63,7 @@ def dtcwt(
     return res
 
 
-def dtcwt_level1(x: np.array, boundary_method: str = "wrap"):
+def dtcwt_level1(x: np.array, boundary_method: str = "wrap", decimated: bool = True):
     """
     In the first level, the a and b filters are realsied by only two convolutions
     with a special set of filters followed by selection of the even or odd samples.
@@ -77,7 +84,8 @@ def dtcwt_level1(x: np.array, boundary_method: str = "wrap"):
                 else:
                     o1 = row_operation
                     o2 = col_operation
-                coefficients = decimate(row_coefficients[o1], start=i, axis=-2)
+                if decimated:
+                    coefficients = decimate(row_coefficients[o1], start=i, axis=-2)
                 coefficients = convolve1d(
                     coefficients, filter_family[o2], axis=-1, mode=boundary_method
                 )
@@ -85,9 +93,9 @@ def dtcwt_level1(x: np.array, boundary_method: str = "wrap"):
                     filtername = (
                         f"{row_operation}_{row_filters}_{col_operation}_{col_filters}"
                     )
-                    raw_coefficients[filtername] = decimate(
-                        coefficients, start=j, axis=-1
-                    )
+                    if decimated:
+                        coefficients = decimate(coefficients, start=j, axis=-1)
+                    raw_coefficients[filtername] = coefficients
     return raw_coefficients
 
 

@@ -43,6 +43,8 @@ def raw_to_complex(x):
     )
     return (real_parts + 1j * imag_parts) / np.sqrt(2)
 
+def insert_holes(filter):
+    return [0] + [value for coef in filter for value in (coef, 0)]
 
 # higher levels have two different filters, for level 1 this is achieved by different decimation
 forward_filters = {
