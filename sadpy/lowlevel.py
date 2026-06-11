@@ -1,5 +1,7 @@
 import numpy as np
-
+import json
+from importlib import resources
+from typing import Any
 
 def decimate(x, axis=0, start=0):
     """select every second sample along some axis"""
@@ -45,6 +47,14 @@ def raw_to_complex(x):
 
 def insert_holes(filter):
     return [0] + [value for coef in filter for value in (coef, 0)]
+
+
+_BIASCOR_PATH = resources.files("sadpy.data").joinpath("A_b_bp.json")
+with _BIASCOR_PATH.open("r", encoding="utf-8") as f:
+    _BIASCOR_DATA = json.load(f)
+
+def get_biascor_matrix(N: int):
+    return np.array(_BIASCOR_DATA.get(f"N{N}", None))
 
 # higher levels have two different filters, for level 1 this is achieved by different decimation
 forward_filters = {

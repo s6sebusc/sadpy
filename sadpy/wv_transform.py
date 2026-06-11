@@ -7,7 +7,7 @@ import numpy as np
 from scipy.ndimage import convolve1d
 from scipy.signal import fftconvolve, oaconvolve
 
-from sadpy.lowlevel import axis_multiply, decimate, forward_filters, raw_to_complex, insert_holes
+from sadpy.lowlevel import axis_multiply, decimate, forward_filters, raw_to_complex, insert_holes, get_biascor_matrix
 
 def fftconvolve1d(input, weights, axis=-1, output=None, mode='reflect'):
     # shifted by 1 element compared to the usual convolve1d if the filter has even number of samples ... 
@@ -101,7 +101,7 @@ def dtcwt_level1(x: np.array, boundary_method: str = "wrap", decimated: bool = T
                 if decimated:
                     coefficients = decimate(row_coefficients[o1], start=i, axis=-2)
                 else:
-                    coefficients = np.roll(row_coefficients[o1], shift=i, axis=-2)
+                    coefficients = np.roll(row_coefficients[o1], shift=-i, axis=-2)
                 coefficients = convolution(
                     coefficients, filter_family[o2], axis=-1, mode=boundary_method
                 )
@@ -113,7 +113,7 @@ def dtcwt_level1(x: np.array, boundary_method: str = "wrap", decimated: bool = T
                         raw_coefficients[filtername] = decimate(coefficients, start=j, axis=-1)
                     else:
                         # TODO probably need to shift here instead
-                        raw_coefficients[filtername] = np.roll(coefficients, shift=j, axis=-1)
+                        raw_coefficients[filtername] = np.roll(coefficients, shift=-j, axis=-1)
     return raw_coefficients
 
 
@@ -157,6 +157,7 @@ class wv_analysis:
         """
         self.wv_transform = wv_transform
         self.boundary_mode = boundary_mode
+        self.decimated = wv_kwargs.get("decimated", True)
         self.wv_kwargs = wv_kwargs
         self.verbose = verbose
         self._wv_coefficients = None
@@ -210,13 +211,24 @@ class wv_analysis:
     def spectrum(self) -> np.ndarray:
         """mean squared wavelet coefficients, summed up over the fields"""
         if self._spectrum is None:
-            self._spectrum = np.stack(
-                [
-                    np.sum(np.absolute(x) ** 2, axis=(-3, -2))
-                    for x in self.wv_coefficients
-                ],
-                axis=-1,
-            )
+            if self.decimated:
+                self._spectrum = np.stack(
+                    [
+                        np.sum(np.absolute(x) ** 2, axis=(-3, -2))
+                        for x in self.wv_coefficients
+                    ],
+                    axis=-1,
+                )
+            else:
+                self._spectrum = np.stack(
+                    [
+                        np.absolute(x)**2 
+                        for x in self.wv_coefficients
+                    ],
+                    axis=-1,
+                )
+                self._spectrum = self.apply_biascor(self._spectrum)
+                #self._spectrum = np.clip(self._spectrum, 0, None)
         return self._spectrum
 
     @spectrum.setter
@@ -227,7 +239,7 @@ class wv_analysis:
     def normalised_spectrum(self) -> np.ndarray:
         """spectrum normalised to sum 1."""
         spec = self.spectrum
-        assert np.all(spec[np.isfinite(spec)] >= 0)
+        #assert np.all(spec[np.isfinite(spec)] >= 0)
         norm = spec.sum(axis=(-2, -1), keepdims=True)
         norm = np.where(norm == 0, 1, norm)
         return spec / norm
@@ -270,3 +282,9 @@ class wv_analysis:
         pad_width = [(0, 0)] * fields.ndim
         pad_width[axis] = (p_start, p_end)
         return np.pad(fields, tuple(pad_width), mode=mode)
+
+    def apply_biascor(self, spectrum):
+        A = get_biascor_matrix(self.Nx)
+        spec_flat = spectrum.reshape(*spectrum.shape[:-2], -1, order="C")
+        res_flat = spec_flat @ A
+        return res_flat.reshape(*spectrum.shape, order="C")
